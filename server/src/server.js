@@ -152,7 +152,7 @@ app.get('/api/lyrics', publicLimiter, async (req, res) => {
     res.json({ track: { title: track.title, artist: track.artist }, ...lyrics });
 });
 
-// Cooper (site asistanı): OpenAI anahtarı yalnızca burada. Origin kontrolü, IP/gün sınırları ve toplam tavan chat.js içinde.
+// Asistan (site sohbeti): OpenAI anahtarı yalnızca burada. Origin kontrolü, IP/gün sınırları ve toplam tavan chat.js içinde.
 const chatLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: false, legacyHeaders: false, message: { error: 'rate', message: 'Çok hızlı yazıyorsun, biraz yavaşla ve tekrar dene.' } });
 app.post('/api/chat', chatLimiter, createChatHandler({ getSnapshot: live.snapshot, getStats: () => getStats('30d') }));
 
