@@ -12,7 +12,6 @@ import { resolveDeezerPreview } from './preview.js';
 import { createVisitHandler } from './visit.js';
 import { getLyrics } from './lyrics.js';
 import { createChatHandler } from './chat.js';
-import { getTrackMap, saveTrackMap } from './trackmap.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const TOKEN = process.env.INGEST_TOKEN || '';
@@ -26,10 +25,7 @@ const app = express();
 app.set('trust proxy', 1); // Coolify/Traefik arkasında gerçek IP için
 app.disable('x-powered-by');
 app.use(cors());
-// Şarkı haritası uzun şarkılarda 16 KB'ı aşabilir; o uç kendi sınırıyla ayrıca ayrıştırılır.
-const TRACK_MAP_PATH = '/api/track-map';
-const smallJson = express.json({ limit: '16kb' });
-app.use((req, res, next) => (req.path === TRACK_MAP_PATH && req.method === 'POST' ? next() : smallJson(req, res, next)));
+app.use(express.json({ limit: '16kb' }));
 app.use(express.static(fileURLToPath(new URL('../public', import.meta.url)), { maxAge: '1h' }));
 
 // ─── Doğrulama şemaları ───
@@ -61,36 +57,6 @@ const NowPlayingBody = z.object({
 }).transform((b) => {
     const source = b.source ?? b.track?.source ?? 'ytmusic';
     return { ...b, source, track: b.track && { ...b.track, source } };
-});
-
-const unit = z.number().finite().min(0).max(1);
-const units = (max) => z.array(unit).max(max);
-const tempo = z.number().finite().min(30).max(300);
-const TrackName = { title: z.string().trim().min(1).max(300), artist: z.string().trim().min(1).max(300) };
-
-// Eklentinin YT Music sesinden 2 sn'de bir çıkardığı canlı ritim. Zamanlar şarkı saniyesi.
-const RhythmBody = z.object({
-    track: z.object(TrackName),
-    position: seconds,
-    bpm: tempo,
-    beat: seconds,
-    confidence: unit,
-    step: z.number().positive().max(1),
-    end: seconds,
-    energy: units(100),
-    bass: units(100),
-    treble: units(100)
-});
-
-// Şarkı bitince: bütün şarkının vuruşları ve enerji eğrisi.
-const TrackMapBody = z.object({
-    track: z.object({ ...TrackName, duration: seconds.positive() }),
-    bpm: tempo,
-    beats: z.array(seconds).max(4000),
-    step: z.number().positive().max(5),
-    energy: units(8000),
-    bass: units(8000),
-    coverage: unit
 });
 
 const ScrobbleBody = z.object({
@@ -139,20 +105,6 @@ app.post('/api/now-playing', requireToken, async (req, res) => {
     res.status(204).end();
 });
 
-app.post('/api/rhythm', requireToken, (req, res) => {
-    const body = parse(RhythmBody, req, res);
-    if (!body) return;
-    live.updateRhythm(body);
-    res.status(204).end();
-});
-
-app.post(TRACK_MAP_PATH, requireToken, express.json({ limit: '256kb' }), async (req, res) => {
-    const body = parse(TrackMapBody, req, res);
-    if (!body) return;
-    await saveTrackMap(body);
-    res.status(204).end();
-});
-
 app.post('/api/scrobble', requireToken, async (req, res) => {
     const body = parse(ScrobbleBody, req, res);
     if (!body) return;
@@ -198,15 +150,6 @@ app.get('/api/lyrics', publicLimiter, async (req, res) => {
     if (!track) return res.json({ status: 'none' });
     const lyrics = await getLyrics(track);
     res.json({ track: { title: track.title, artist: track.artist }, ...lyrics });
-});
-
-// Çalan şarkının haritası (vuruşlar + enerji). Lyrics gibi parametre almaz: sadece zaten herkese açık olan şarkı için.
-app.get(TRACK_MAP_PATH, publicLimiter, async (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    const { track } = live.snapshot();
-    if (!track) return res.json({ status: 'none' });
-    const map = await getTrackMap(track);
-    res.json(map ? { status: 'ok', track: { title: track.title, artist: track.artist }, map } : { status: 'none' });
 });
 
 // Asistan (site sohbeti): OpenAI anahtarı yalnızca burada. Origin kontrolü, IP/gün sınırları ve toplam tavan chat.js içinde.

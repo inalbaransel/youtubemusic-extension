@@ -16,9 +16,6 @@ let state = {
     source: null, // durumu en son belirleyen kaynak: 'ytmusic' | 'apple-music'
     preview: null // { url, source: 'apple' | 'deezer' } ya da null
 };
-// Eklentinin YT Music sesinden çıkardığı son canlı ritim (bellekte; veritabanına yazılmaz).
-let rhythm = null; // { track: { title, artist }, position, bpm, beat, confidence, step, end, energy, bass, treble, receivedAt }
-const RHYTHM_FRESH_MS = 6_000;
 const lastSeen = new Map(); // kaynak -> son mesaj zamanı (ms)
 const lastReport = new Map(); // kaynak -> { key, isPlaying }: kaynağın kendi son bildirdiği durum
 const clients = new Set();
@@ -41,31 +38,6 @@ export function snapshot() {
 
 function broadcast() {
     const payload = `event: state\ndata: ${JSON.stringify(snapshot())}\n\n`;
-    for (const res of clients) res.write(payload);
-}
-
-const isFreshRhythm = () =>
-    Boolean(rhythm && state.track && state.isPlaying && trackKey(rhythm.track) === trackKey(state.track) && Date.now() - rhythm.receivedAt < RHYTHM_FRESH_MS);
-
-/** Ritim olayı; position gönderim anına çekilir (snapshot ile aynı mantık), böylece geç bağlanan da doğru fazı bulur. */
-function rhythmEvent() {
-    const { receivedAt, ...rest } = rhythm;
-    const elapsed = (Date.now() - receivedAt) / 1000;
-    return `event: rhythm\ndata: ${JSON.stringify({ ...rest, position: Math.round((rest.position + elapsed) * 1000) / 1000 })}\n\n`;
-}
-
-/**
- * Eklentiden gelen canlı ritim. Sadece şu an çalan YT Music şarkısına aitse kabul edilir. Konumu 2 sn'de bir taze
- * geldiği için çalma durumunun konumunu da (yayın yapmadan) düzeltir ve heartbeat yerine geçer.
- */
-export function updateRhythm(body) {
-    if (!state.track || !state.isPlaying || state.source !== 'ytmusic') return;
-    if (trackKey(body.track) !== trackKey(state.track)) return;
-    lastSeen.set('ytmusic', Date.now());
-    state.position = body.position;
-    state.updatedAt = new Date().toISOString();
-    rhythm = { ...body, receivedAt: Date.now() };
-    const payload = rhythmEvent();
     for (const res of clients) res.write(payload);
 }
 
@@ -135,7 +107,6 @@ export async function update({ track, isPlaying, position, source = 'ytmusic' })
         (track.duration !== state.track.duration || track.artwork !== state.track.artwork);
 
     if (trackChanged) {
-        rhythm = null;
         state.listens = await countListens(track);
         state.preview = null;
         loadPreview(track);
@@ -173,7 +144,6 @@ export function subscribe(req, res) {
     });
     res.write('retry: 3000\n\n');
     res.write(`event: state\ndata: ${JSON.stringify(snapshot())}\n\n`);
-    if (isFreshRhythm()) res.write(rhythmEvent());
     clients.add(res);
     req.on('close', () => clients.delete(res));
 }
