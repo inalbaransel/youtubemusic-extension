@@ -27,3 +27,15 @@ CREATE TABLE IF NOT EXISTS now_playing (
   data       JSONB       NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Şarkı haritası: eklentinin şarkı çalarken çıkardığı vuruş zamanları ve enerji eğrisi (ses değil, sadece özellikler).
+-- Şarkı tekrar çaldığında site dansı baştan sona önceden bilir. Aynı şarkı için en kapsamlı harita tutulur.
+CREATE TABLE IF NOT EXISTS track_maps (
+  artist       TEXT        NOT NULL,
+  title        TEXT        NOT NULL,
+  duration_sec INTEGER     NOT NULL DEFAULT 0,
+  coverage     REAL        NOT NULL,
+  data         JSONB       NOT NULL,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (artist, title)
+);

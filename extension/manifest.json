@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Music Now Playing",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "YouTube Music'te çalan şarkıyı kendi sunucuna gönderir; anlık durum ve dinleme istatistikleri.",
   "permissions": ["storage", "alarms"],
   "host_permissions": [
@@ -36,7 +36,7 @@
   "content_scripts": [
     {
       "matches": ["https://music.youtube.com/*"],
-      "js": ["content.js"],
+      "js": ["rhythm.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

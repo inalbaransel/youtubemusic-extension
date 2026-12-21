@@ -73,6 +73,11 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
     if (msg.type === 'nowPlaying') {
         chrome.storage.session.set({ local: { ...msg.payload, at: Date.now() } });
         post('/api/now-playing', msg.payload);
+    } else if (msg.type === 'rhythm') {
+        // Canlı ritim: kaybolursa sorun değil, 2 sn sonra yenisi gelir. Kuyruğa alınmaz.
+        post('/api/rhythm', msg.payload);
+    } else if (msg.type === 'trackMap') {
+        post('/api/track-map', msg.payload);
     } else if (msg.type === 'scrobble') {
         scrobble(msg.payload);
     } else if (msg.type === 'disabled') {

@@ -15,6 +15,7 @@ let lastSentAt = 0;
 let lastSentPlaying = null;
 let pendingSend = null;
 let alive = true;
+const rhythm = globalThis.createRhythm({ send: (type, payload) => send(type, payload), isAd: () => isAd() });
 
 function send(type, payload) {
     if (!alive) return;
@@ -24,6 +25,7 @@ function send(type, payload) {
         // Eklenti yeniden yüklendiyse bu sayfadaki script artık geçersiz.
         alive = false;
         clearInterval(timer);
+        rhythm.stop();
     }
 }
 
@@ -113,6 +115,7 @@ function startSession(track, key) {
         lastTime: video?.currentTime || 0,
         scrobbled: false
     };
+    rhythm.setTrack(track, true);
     sendNowPlaying(true);
 }
 
@@ -148,6 +151,7 @@ function check() {
             duration: session.track.duration || track.duration,
             artwork: session.track.artwork || track.artwork
         };
+        rhythm.setTrack(session.track, false);
         sendNowPlaying(true);
     }
 
@@ -162,8 +166,9 @@ function check() {
 
 // ─── Video element'ine bağlan ───
 
-const onPlayState = () => {
+const onPlayState = (event) => {
     check();
+    if (event?.type === 'ended') rhythm.ended();
     sendNowPlaying(true);
 };
 
@@ -174,6 +179,7 @@ function attach(el) {
         ['play', 'pause', 'ended', 'seeked'].forEach((e) => video.removeEventListener(e, onPlayState));
     }
     video = el;
+    rhythm.attach(video);
     if (!video) return;
     video.addEventListener('timeupdate', check);
     ['play', 'pause', 'ended', 'seeked'].forEach((e) => video.addEventListener(e, onPlayState));

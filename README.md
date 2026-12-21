@@ -27,6 +27,7 @@ Mac'te Music ──► Now Playing.app ─────────────�
 - **Mac uygulaması** Music'in `com.apple.Music.playerInfo` bildirimini dinler (şarkı değişimi ve play/pause anında gelir), çalarken konumu saniyede bir yerelden okur. Sunucuya giden trafik eklentiyle aynı: değişiklikte + 15 sn'de bir.
 - **İki kaynak birden** açıksa birbirini ezmez: biri çalarken diğerinin duraklaması ya da heartbeat'i durumu değiştirmez, ancak yeni başlayan (ya da şarkı değiştiren) kaynak öne geçer.
 - **Canlı durum** sunucunun belleğinde tutulur ve SSE ile anında yayınlanır. Veritabanına sadece anlamlı değişikliklerde yazılır. 45 sn heartbeat gelmezse çalma durmuş sayılır.
+- **Ritim**: eklenti YT Music'teki `<video>`'nun sesini `captureStream()` ile kopyalayıp (çalınan sese dokunmadan, ses seviyesinden bağımsız) tempo, vuruş fazı ve enerji çıkarır; 2 sn'de bir `POST /api/rhythm` gönderir, sunucu bunu SSE'de `event: rhythm` olarak yayınlar. Zamanlar şarkı saniyesidir; site vuruşları kendi şarkı saatinden hesapladığı için ağ gecikmesi vuruşları kaydırmaz. Şarkının en az %80'i dinlendiyse bitince bütün şarkının vuruş ve enerji haritası `track_maps` tablosuna yazılır (ses değil, sadece bu özellikler); şarkı tekrar çaldığında site dansı baştan sona önceden bilir. Apple Music kaynağında ritim yoktur.
 
 ## Kurulum
 
@@ -104,6 +105,9 @@ es.addEventListener('state', (e) => {
 | `GET /api/preview/deezer/:id` | Deezer önizlemesinin o anki geçerli linkine yönlendirir (302) |
 | `POST /api/now-playing` 🔒 | Eklenti / Mac uygulaması → anlık durum |
 | `POST /api/scrobble` 🔒 | Eklenti / Mac uygulaması → tamamlanan dinleme |
+| `POST /api/rhythm` 🔒 | Eklenti → canlı ritim (`bpm`, `beat`, `confidence`, son 2 sn `energy`/`bass`/`treble`) |
+| `POST /api/track-map` 🔒 | Eklenti → şarkı bitince vuruş + enerji haritası |
+| `GET /api/track-map` | Çalan şarkının haritası: `{ status: 'ok', map }` ya da `{ status: 'none' }` |
 | `GET /api/auth/check` 🔒 | Token doğrulama |
 
 🔒 olan endpoint'ler `Authorization: Bearer <INGEST_TOKEN>` header'ı ister. Diğerleri herkese açıktır ve dakikada 120 istekle sınırlıdır.
